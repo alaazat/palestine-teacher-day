@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>بطاقة تهنئة يوم المعلم الفلسطيني - شرق خان يونس</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: #f0f2f5;
+            margin: 0;
+            padding: 20px;
+            text-align: center;
+            color: #222;
+        }
+        .container {
+            max-width: 600px;
+            margin: 20px auto;
+            background: #ffffff;
+            padding: 30px 25px;
+            border-radius: 16px;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.08);
+        }
+        h1 {
+            color: #1b5e20;
+            margin-bottom: 5px;
+            font-size: 26px;
+        }
+        p.subtitle {
+            color: #666;
+            margin-bottom: 25px;
+            font-size: 15px;
+        }
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            margin-bottom: 25px;
+            text-align: right;
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 12px;
+            border: 1px solid #e9ecef;
+        }
+        label {
+            font-weight: 700;
+            color: #1b5e20;
+            display: block;
+            margin-bottom: 6px;
+            font-size: 15px;
+        }
+        .char-counter {
+            font-size: 12px;
+            color: #666;
+            float: left;
+            font-weight: 400;
+        }
+        input[type="file"], input[type="text"], textarea {
+            width: 100%;
+            padding: 12px 14px;
+            border: 2px solid #ced4da;
+            border-radius: 8px;
+            font-family: 'Cairo', sans-serif;
+            font-size: 15px;
+            box-sizing: border-box;
+            transition: border-color 0.2s;
+            background-color: #fff;
+        }
+        input:focus, textarea:focus {
+            border-color: #1b5e20;
+            outline: none;
+        }
+        .btn-download {
+            background: linear-gradient(135deg, #1b5e20, #2e7d32);
+            color: white;
+            border: none;
+            padding: 15px 35px;
+            font-size: 18px;
+            font-weight: 700;
+            border-radius: 10px;
+            cursor: pointer;
+            font-family: 'Cairo', sans-serif;
+            box-shadow: 0 4px 12px rgba(27, 94, 32, 0.3);
+            transition: transform 0.2s, box-shadow 0.2s;
+            width: 100%;
+        }
+        .btn-download:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(27, 94, 32, 0.4);
+        }
+        .status-msg {
+            margin-top: 15px;
+            font-size: 14px;
+            color: #1b5e20;
+            font-weight: 700;
+        }
+        .error-msg {
+            color: #d32f2f;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>بطاقة تهنئة في يوم المعلم الفلسطيني </h1>
+    <p class="subtitle">أدخل بياناتك وصورتك الشخصية</p>
+
+    <div class="controls">
+        <div>
+            <label for="imageLoader">1. اختر صورتك الشخصية</label>
+            <input type="file" id="imageLoader" accept="image/*"/>
+        </div>
+
+        <div>
+            <label for="teacherQuote">
+                2. اكتب الكلمة التي ترغب بها بهذه المناسبة
+                <span class="char-counter" id="charCounter">0 / 170 حرف</span>
+            </label>
+            <textarea id="teacherQuote" rows="3" maxlength="170" placeholder="اكتب عبارتك هنا (بحد أقصى 170 حرف)..." oninput="updateCounter()"></textarea>
+        </div>
+
+        <div>
+            <label for="teacherName">3. اكتب اسمك هنا  (يظهر أسفل العبارة)</label>
+            <input type="text" id="teacherName" maxlength="45" />
+        </div>
+    </div>
+
+    <button id="downloadBtn" class="btn-download" onclick="generateAndDownload()">انقر هنا لتحميل البطاقة  ⬇️</button>
+    <div id="statusMsg" class="status-msg"></div>
+</div>
+
+<!-- لوحة الرسم مخفية تماماً ولا تظهر في الصفحة -->
+<canvas id="cardCanvas" style="display: none;"></canvas>
+
+<script>
+    const canvas = document.getElementById('cardCanvas');
+    const ctx = canvas.getContext('2d');
+    const imageLoader = document.getElementById('imageLoader');
+    const statusMsg = document.getElementById('statusMsg');
+
+    const templateImg = new Image();
+    templateImg.crossOrigin = "anonymous";
+    templateImg.src = 'template.jpg';
+
+    let userImg = null;
+    let templateLoaded = false;
+
+    function updateCounter() {
+        const quoteInput = document.getElementById('teacherQuote');
+        const counter = document.getElementById('charCounter');
+        counter.textContent = `${quoteInput.value.length} / 170 حرف`;
+    }
+
+    templateImg.onload = function() {
+        canvas.width = templateImg.naturalWidth;
+        canvas.height = templateImg.naturalHeight;
+        templateLoaded = true;
+    };
+
+    templateImg.onerror = function() {
+        statusMsg.className = 'status-msg error-msg';
+        statusMsg.textContent = 'تنبيه: تعذر العثور على ملف القالب (template.jpg) في نفس المجلد.';
+    };
+
+    imageLoader.addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(event) {
+            const img = new Image();
+            img.onload = function() {
+                userImg = img;
+                statusMsg.className = 'status-msg';
+                statusMsg.textContent = 'تم تحميل صورتك بنجاح! يمكنك الآن تنزيل البطاقة.';
+            };
+            img.src = event.target.result;
+        };
+        reader.readAsDataURL(file);
+    });
+
+    function drawFittedText(ctx, quote, name, boxX, boxY, boxWidth, boxHeight) {
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+
+        let fontSize = Math.floor(canvas.width * 0.048);
+        const minFontSize = Math.floor(canvas.width * 0.019);
+        let lines = [];
+        let lineHeight = 0;
+
+        while (fontSize >= minFontSize) {
+            ctx.font = `700 ${fontSize}px Cairo, sans-serif`;
+            lineHeight = fontSize * 2.25;
+            lines = [];
+
+            const paragraphs = quote.split('\n');
+            for (let p of paragraphs) {
+                const words = p.split(' ');
+                let currentLine = '';
+                for (let w of words) {
+                    let testLine = currentLine ? currentLine + ' ' + w : w;
+                    if (ctx.measureText(testLine).width > boxWidth && currentLine !== '') {
+                        lines.push(currentLine);
+                        currentLine = w;
+                    } else {
+                        currentLine = testLine;
+                    }
+                }
+                if (currentLine) lines.push(currentLine);
+            }
+
+            const gapBeforeName = name ? (fontSize * 1.35) : 0;
+            const nameFontSize = Math.floor(fontSize * 1.36);
+            const nameSpace = name ? (gapBeforeName + nameFontSize * 1.3) : 0;
+            const totalHeight = (lines.length * lineHeight) + nameSpace;
+
+            if (totalHeight <= boxHeight) {
+                break;
+            }
+            fontSize -= 1;
+        }
+
+        const gapBeforeName = name ? (fontSize * 1.35) : 0;
+        let nameFontSize = Math.floor(fontSize * 1.36);
+        const nameSpace = name ? (gapBeforeName + nameFontSize * 1.3) : 0;
+        const totalTextHeight = (lines.length * lineHeight) + nameSpace;
+
+        let startY = boxY + (boxHeight - totalTextHeight) / 2;
+
+        ctx.fillStyle = '#2c221e';
+        ctx.font = `700 ${fontSize}px Cairo, sans-serif`;
+        for (let i = 0; i < lines.length; i++) {
+            ctx.fillText(lines[i], boxX + boxWidth / 2, startY + (i * lineHeight));
+        }
+
+        if (name) {
+            const nameY = startY + (lines.length * lineHeight) + gapBeforeName;
+            const nameZoneLeft = boxX - (boxWidth * 0.12);
+            const nameZoneRight = boxX + (boxWidth * 0.64);
+            const nameZoneWidth = nameZoneRight - nameZoneLeft;
+            const nameZoneCenterX = nameZoneLeft + (nameZoneWidth / 2);
+
+            ctx.font = `900 ${nameFontSize}px Cairo, sans-serif`;
+            while (ctx.measureText(name).width > nameZoneWidth && nameFontSize > 16) {
+                nameFontSize -= 1;
+                ctx.font = `900 ${nameFontSize}px Cairo, sans-serif`;
+            }
+
+            ctx.fillStyle = '#1b5e20';
+            ctx.fillText(name, nameZoneCenterX, nameY);
+        }
+
+        ctx.restore();
+    }
+
+    function renderCard() {
+        const W = canvas.width;
+        const H = canvas.height;
+
+        ctx.clearRect(0, 0, W, H);
+        ctx.drawImage(templateImg, 0, 0, W, H);
+
+        const circleCenterX = W * 0.250;
+        const circleCenterY = H * 0.491;
+        const circleRadius  = W * 0.221;
+
+        if (userImg) {
+            // 1. تغطية الدائرة السوداء في القالب بلون كريمي دافئ فاتح متناغم مع خلفية التصميم
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(circleCenterX, circleCenterY, circleRadius, 0, Math.PI * 2);
+            ctx.closePath();
+            ctx.fillStyle = '#f8f2e4';
+            ctx.fill();
+            ctx.restore();
+
+            // 2. رسم صورة الشخص بحواف ناعمة وشبه شفافة تندمج مع اللون الكريمي الفاتح بدلاً من الأسود
+            const avatarCanvas = document.createElement('canvas');
+            const diameter = Math.ceil(circleRadius * 2);
+            avatarCanvas.width = diameter;
+            avatarCanvas.height = diameter;
+            const aCtx = avatarCanvas.getContext('2d');
+
+            const imgAspect = userImg.width / userImg.height;
+            let drawW = diameter;
+            let drawH = diameter;
+            let drawX = 0;
+            let drawY = 0;
+
+            if (imgAspect > 1) {
+                drawW = diameter * imgAspect;
+                drawX = (diameter - drawW) / 2;
+            } else {
+                drawH = diameter / imgAspect;
+                drawY = (diameter - drawH) / 2;
+            }
+
+            aCtx.drawImage(userImg, drawX, drawY, drawW, drawH);
+
+            aCtx.globalCompositeOperation = 'destination-in';
+            const r = diameter / 2;
+            const grad = aCtx.createRadialGradient(r, r, r * 0.85, r, r, r);
+            grad.addColorStop(0, 'rgba(0, 0, 0, 1)');
+            grad.addColorStop(0.75, 'rgba(0, 0, 0, 0.85)');
+            grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            aCtx.fillStyle = grad;
+            aCtx.beginPath();
+            aCtx.arc(r, r, r, 0, Math.PI * 2);
+            aCtx.closePath();
+            aCtx.fill();
+
+            ctx.drawImage(avatarCanvas, circleCenterX - circleRadius, circleCenterY - circleRadius);
+        }
+
+        const textBoxX = W * 0.555;
+        const textBoxY = H * 0.415;
+        const textBoxW = W * 0.360;
+        const textBoxH = H * 0.305;
+
+        const teacherQuote = document.getElementById('teacherQuote').value.trim() || 'كل عام ومعلمو فلسطين بألف خير وعطاء...';
+        const teacherName = document.getElementById('teacherName').value.trim();
+
+        drawFittedText(ctx, teacherQuote, teacherName, textBoxX, textBoxY, textBoxW, textBoxH);
+    }
+
+    async function generateAndDownload() {
+        if (!templateLoaded) {
+            statusMsg.className = 'status-msg error-msg';
+            statusMsg.textContent = 'يرجى الانتظار لحظة لتحميل القالب أو التأكد من وجود ملف template.jpg.';
+            return;
+        }
+
+        statusMsg.className = 'status-msg';
+        statusMsg.textContent = 'جاري تجهيز البطاقة وتحميلها...';
+
+        await document.fonts.ready;
+        renderCard();
+
+        try {
+            canvas.toBlob(function(blob) {
+                if (!blob) {
+                    throw new Error('Canvas tainted');
+                }
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.download = 'تهنئة-يوم-المعلم-الفلسطيني.png';
+                link.href = url;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                statusMsg.textContent = 'تم تنزيل البطاقة بنجاح! تفقد مجلد التنزيلات في جهازك.';
+            }, 'image/png', 1.0);
+        } catch (err) {
+            statusMsg.className = 'status-msg error-msg';
+            statusMsg.textContent = 'لأسباب أمنية في المتصفح عند الفتح المحلي، يرجى رفع المجلد على الإنترنت (مثل Netlify) ليعمل زر التحميل مباشرة.';
+        }
+    }
+</script>
+
+</body>
+</html>
